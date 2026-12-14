@@ -33,6 +33,10 @@ public class Chofer {
     @Column(name = "habilitado_amt", nullable = false)
     private Boolean habilitadoAmt = true;
 
+    @Builder.Default
+    @Column(nullable = false)
+    private Boolean activo = true;
+
     // Con esta anotación, Hibernate guarda el texto 'LIBRE' en Postgres en lugar de un número (0, 1, 2)
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)

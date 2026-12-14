@@ -262,4 +262,79 @@ class PropietarioControllerTest {
         verify(propietarioService, never())
                 .crear(any(CrearPropietarioRequest.class));
     }
+
+    @Test
+    @WithMockUser(username = "auditor", authorities = "ROLE_AUDITOR_AMT")
+    void debePermitirAUnAuditorListarPropietarios() throws Exception {
+
+        PropietarioDTO propietario = PropietarioDTO.builder()
+                .id(1L)
+                .nombre("Juan")
+                .apellido("Perez")
+                .dni("12345678")
+                .telefono("3874000000")
+                .cantidadVehiculos(2L)
+                .build();
+
+        when(propietarioService.listarTodos())
+                .thenReturn(List.of(propietario));
+
+        mockMvc.perform(get("/api/propietarios"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(1))
+                .andExpect(jsonPath("$[0].nombre").value("Juan"))
+                .andExpect(jsonPath("$[0].cantidadVehiculos").value(2));
+
+        verify(propietarioService).listarTodos();
+    }
+
+    @Test
+    @WithMockUser(username = "auditor", authorities = "ROLE_AUDITOR_AMT")
+    void noDebePermitirAUnAuditorBuscarPropietarioPorId() throws Exception {
+
+        mockMvc.perform(get("/api/propietarios/1"))
+                .andExpect(status().isForbidden());
+
+        verify(propietarioService, never()).buscarPorId(1L);
+    }
+
+    @Test
+    @WithMockUser(username = "auditor", authorities = "ROLE_AUDITOR_AMT")
+    void noDebePermitirAUnAuditorCrearPropietarios() throws Exception {
+
+        mockMvc.perform(post("/api/propietarios")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                    "nombre": "Juan",
+                                    "apellido": "Perez",
+                                    "dni": "12345678",
+                                    "telefono": "3874000000"
+                                }
+                                """))
+                .andExpect(status().isForbidden());
+
+        verify(propietarioService, never())
+                .crear(any(CrearPropietarioRequest.class));
+    }
+
+    @Test
+    @WithMockUser(username = "auditor", authorities = "ROLE_AUDITOR_AMT")
+    void noDebePermitirAUnAuditorActualizarPropietarios() throws Exception {
+
+        ActualizarPropietarioRequest request = new ActualizarPropietarioRequest(
+                "Carlos",
+                "Gomez",
+                "12345678",
+                "3874111111"
+        );
+
+        mockMvc.perform(put("/api/propietarios/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isForbidden());
+
+        verify(propietarioService, never())
+                .actualizar(eq(1L), any(ActualizarPropietarioRequest.class));
+    }
 }

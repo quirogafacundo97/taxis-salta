@@ -12,6 +12,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import com.unsa.taxis.event.OfertaVencidaEvent;
 import com.unsa.taxis.repository.ChoferRepository;
 import com.unsa.taxis.repository.ViajeRepository;
+import com.unsa.taxis.repository.AsignacionChoferVehiculoRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
@@ -21,18 +22,20 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import com.unsa.taxis.dto.OfertaChoferResponse;
 import java.util.stream.Collectors;
+import com.unsa.taxis.exception.AccesoNoAutorizadoException;
 
 @Service
 @RequiredArgsConstructor
 public class OfertaViajeService {
 
-    private static final long TIEMPO_EXPIRACION_SEGUNDOS = 30;
+    private static final long TIEMPO_EXPIRACION_SEGUNDOS = 180;
 
     private final OfertaViajeRepository ofertaViajeRepository;
     private final ChoferService choferService;
     private final ApplicationEventPublisher eventPublisher;
     private final ChoferRepository choferRepository;
     private final ViajeRepository viajeRepository;
+    private final AsignacionChoferVehiculoRepository asignacionRepository;
     
     @PersistenceContext
     private EntityManager entityManager;
@@ -107,7 +110,7 @@ public class OfertaViajeService {
 
 
     @Transactional(noRollbackFor = OfertaVencidaException.class)
-    public void aceptarOferta(Long ofertaId) {
+    public void aceptarOferta(Long ofertaId, Long choferAutenticadoId) {
 
     // Lectura inicial: necesitamos conocer el viaje y el chofer.
     // Todavía no bloqueamos la oferta para evitar interbloqueos.
@@ -117,7 +120,7 @@ public class OfertaViajeService {
             );
 
     Long viajeId = ofertaInicial.getViaje().getId();
-    Long choferId = ofertaInicial.getChofer().getId();
+    Long choferIdOferta = ofertaInicial.getChofer().getId();
 
     // 1. Primero bloqueamos el viaje.
     Viaje viaje = viajeRepository.buscarPorIdConBloqueo(viajeId)
@@ -126,7 +129,7 @@ public class OfertaViajeService {
            );
 
     // 2. Después bloqueamos el chofer.
-    Chofer chofer = choferRepository.buscarPorIdConBloqueo(choferId)
+    Chofer chofer = choferRepository.buscarPorIdConBloqueo(choferIdOferta)
             .orElseThrow(() ->
                    new IllegalStateException("El chofer asociado a la oferta no existe")
             );
@@ -140,6 +143,11 @@ public class OfertaViajeService {
             );
 
     entityManager.refresh(oferta, LockModeType.PESSIMISTIC_WRITE);
+
+    if (!oferta.getChofer().getId().equals(choferAutenticadoId)) {
+        throw new AccesoNoAutorizadoException(
+                "No tenés autorización para aceptar una oferta de otro chofer");
+    }
 
     validarOfertaDisponible(oferta);
 
@@ -164,6 +172,12 @@ public class OfertaViajeService {
             );
     }
 
+    if (!Boolean.TRUE.equals(chofer.getActivo())) {
+        throw new OfertaNoDisponibleException(
+                "El chofer está inactivo y no puede aceptar ofertas"
+        );
+    }
+
     if (!Boolean.TRUE.equals(chofer.getHabilitadoAmt())) {
             throw new OfertaNoDisponibleException(
                     "El chofer no está habilitado por la AMT"
@@ -172,16 +186,28 @@ public class OfertaViajeService {
 
     // La oferta debe corresponder al viaje y al chofer bloqueados.
     if (!oferta.getViaje().getId().equals(viajeId)
-            || !oferta.getChofer().getId().equals(choferId)) {
+            || !oferta.getChofer().getId().equals(choferIdOferta)) {
             throw new OfertaNoDisponibleException(
                     "La oferta ya no corresponde a los datos esperados"
             );
     }
 
-    // Asignamos el viaje y actualizamos ambos estados.
+    // Buscamos el vehículo que tiene asignado actualmente el chofer.
+    AsignacionChoferVehiculo asignacion = asignacionRepository
+            .findByChoferAndFechaFinIsNull(chofer)
+            .orElseThrow(() ->
+                    new OfertaNoDisponibleException(
+                            "El chofer no tiene un vehículo asignado"
+                    )
+                );
+
+    Vehiculo vehiculo = asignacion.getVehiculo();
+
+    // Asignamos el viaje, su vehículo y actualizamos ambos estados.
     oferta.setEstado(EstadoOferta.ACEPTADA);
 
     viaje.setChofer(chofer);
+    viaje.setVehiculo(vehiculo);
     viaje.setEstado(EstadoViaje.ACEPTADO);
 
     chofer.setEstado(EstadoChofer.OCUPADO);
@@ -194,13 +220,18 @@ public class OfertaViajeService {
     }
 
     @Transactional(noRollbackFor = OfertaVencidaException.class)
-    public void rechazarOferta(Long ofertaId) {
+    public void rechazarOferta(Long ofertaId, Long choferAutenticadoId) {
 
         OfertaViaje oferta = ofertaViajeRepository
                 .buscarPorIdConBloqueo(ofertaId)
                 .orElseThrow(() ->
                         new OfertaNoEncontradaException(ofertaId)
                 );
+
+        if (!oferta.getChofer().getId().equals(choferAutenticadoId)) {
+            throw new AccesoNoAutorizadoException(
+                    "No tenés autorización para rechazar una oferta de otro chofer");
+        }
 
         validarOfertaDisponible(oferta);
 

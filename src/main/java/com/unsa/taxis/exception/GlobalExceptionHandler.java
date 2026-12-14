@@ -6,6 +6,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @RestControllerAdvice
@@ -189,6 +191,33 @@ public class GlobalExceptionHandler {
                 .body(error);
     }
 
+    @ExceptionHandler(DniChoferDuplicadoException.class)
+    public ResponseEntity<ErrorResponse> manejarDniChoferDuplicado(
+            DniChoferDuplicadoException ex) {
+
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                ex.getMessage()
+        );
+
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(error);
+    }
+
+    @ExceptionHandler(TelefonoChoferDuplicadoException.class)
+    public ResponseEntity<ErrorResponse> manejarTelefonoChoferDuplicado(
+            TelefonoChoferDuplicadoException ex) {
+
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                ex.getMessage()
+        );
+
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(error);
+    }
 
     @ExceptionHandler(VehiculoNoEncontradoException.class)
     public ResponseEntity<ErrorResponse> manejarVehiculoNoEncontrado(
@@ -244,6 +273,58 @@ public class GlobalExceptionHandler {
         return ResponseEntity
                 .status(HttpStatus.CONFLICT)
                 .body(error);
+    }
+
+    @ExceptionHandler(ConflictoAsignacionException.class)
+    public ResponseEntity<ErrorResponse> manejarConflictoAsignacion(
+            ConflictoAsignacionException ex) {
+
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                ex.getMessage()
+        );
+
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(error);
+    }
+
+
+    @ExceptionHandler(AsignacionNoEncontradaException.class)
+    public ResponseEntity<ErrorResponse> manejarAsignacionNoEncontrada(
+            AsignacionNoEncontradaException ex) {
+
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.NOT_FOUND.value(),
+                ex.getMessage()
+        );
+
+        return ResponseEntity
+                .status(HttpStatus.NOT_FOUND)
+                .body(error);
+    }
+
+
+    @ExceptionHandler(ConflictoTarifaException.class)
+    public ResponseEntity<ErrorResponse> manejarConflictoTarifa(
+            ConflictoTarifaException ex) {
+
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                ex.getMessage()
+        );
+
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(error);
+    }
+
+    @ExceptionHandler(UsuarioChoferNoEncontradoException.class)
+    public ResponseEntity<Map<String, String>> manejarUsuarioChoferNoEncontrado(
+            UsuarioChoferNoEncontradoException ex) {
+
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(Map.of("mensaje", ex.getMessage()));
     }
 
 }

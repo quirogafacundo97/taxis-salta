@@ -606,10 +606,7 @@ class ViajeServiceTest {
         );
 
         verify(choferService)
-                .cambiarEstado(
-                        chofer.getId(),
-                        EstadoChofer.LIBRE
-                );
+                .liberarAlFinalizarViaje(chofer.getId());
 
         verify(viajeRepository)
                 .save(viaje);

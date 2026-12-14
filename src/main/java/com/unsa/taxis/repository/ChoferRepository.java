@@ -24,6 +24,12 @@ public interface ChoferRepository extends JpaRepository<Chofer, Long> {
 
     List<Chofer> findByEstadoAndHabilitadoAmt(EstadoChofer estado, Boolean habilitadoAmt);
 
+    List<Chofer> findByEstadoAndHabilitadoAmtAndActivo(
+            EstadoChofer estado,
+            Boolean habilitadoAmt,
+            Boolean activo
+    );
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT c FROM Chofer c WHERE c.id = :id")
     Optional<Chofer> buscarPorIdConBloqueo(@Param("id") Long id);

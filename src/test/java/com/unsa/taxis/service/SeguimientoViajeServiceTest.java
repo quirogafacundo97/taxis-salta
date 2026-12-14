@@ -3,7 +3,6 @@ package com.unsa.taxis.service;
 
 import com.unsa.taxis.exception.SeguimientoViajeNoDisponibleException;
 import com.unsa.taxis.model.*;
-import com.unsa.taxis.repository.AsignacionChoferVehiculoRepository;
 import com.unsa.taxis.repository.ViajeRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -27,9 +26,6 @@ class SeguimientoViajeServiceTest {
 
     @Mock
     private TokenSeguimientoService tokenSeguimientoService;
-
-    @Mock
-    private AsignacionChoferVehiculoRepository asignacionRepository;
 
     @InjectMocks
     private SeguimientoViajeService seguimientoViajeService;
@@ -63,8 +59,6 @@ class SeguimientoViajeServiceTest {
         assertEquals(EstadoViaje.SOLICITADO, resultado.getEstado());
         assertNull(resultado.getChoferNombre());
         assertNull(resultado.getVehiculoPatente());
-
-        verifyNoInteractions(asignacionRepository);
     }
 
     @ParameterizedTest
@@ -86,20 +80,11 @@ class SeguimientoViajeServiceTest {
                 .licencia("1234")
                 .build();
 
-        AsignacionChoferVehiculo asignacion =
-                AsignacionChoferVehiculo.builder()
-                        .id(30L)
-                        .chofer(chofer)
-                        .vehiculo(vehiculo)
-                        .build();
-
         Viaje viaje = crearViaje(estado);
         viaje.setChofer(chofer);
+        viaje.setVehiculo(vehiculo);
 
         configurarTokenValido(viaje);
-
-        when(asignacionRepository.findByChoferAndFechaFinIsNull(chofer))
-                .thenReturn(Optional.of(asignacion));
 
         var resultado = seguimientoViajeService.consultarSeguimiento(TOKEN);
 
@@ -178,12 +163,10 @@ class SeguimientoViajeServiceTest {
                 SeguimientoViajeNoDisponibleException.class,
                 () -> seguimientoViajeService.consultarSeguimiento(TOKEN)
         );
-
-        verifyNoInteractions(asignacionRepository);
     }
 
     @Test
-    void debeRechazarChoferSinAsignacionVigente() {
+    void debeRechazarViajeAceptadoSinVehiculoHistorico() {
         Chofer chofer = Chofer.builder()
                 .id(10L)
                 .nombre("Juan")
@@ -195,12 +178,39 @@ class SeguimientoViajeServiceTest {
 
         configurarTokenValido(viaje);
 
-        when(asignacionRepository.findByChoferAndFechaFinIsNull(chofer))
-                .thenReturn(Optional.empty());
-
         assertThrows(
                 SeguimientoViajeNoDisponibleException.class,
                 () -> seguimientoViajeService.consultarSeguimiento(TOKEN)
         );
+    }
+
+    @Test
+    void debeDevolverElVehiculoHistoricoGuardadoEnElViaje() {
+        Chofer chofer = Chofer.builder()
+                .id(10L)
+                .nombre("Juan")
+                .apellido("Pérez")
+                .build();
+
+        Vehiculo vehiculoHistorico = Vehiculo.builder()
+                .id(20L)
+                .marca("Fiat")
+                .modelo("Cronos")
+                .patente("AB123CD")
+                .licencia("1234")
+                .build();
+
+        Viaje viaje = crearViaje(EstadoViaje.ACEPTADO);
+        viaje.setChofer(chofer);
+        viaje.setVehiculo(vehiculoHistorico);
+
+        configurarTokenValido(viaje);
+
+        var resultado = seguimientoViajeService.consultarSeguimiento(TOKEN);
+
+        assertEquals("Fiat", resultado.getVehiculoMarca());
+        assertEquals("Cronos", resultado.getVehiculoModelo());
+        assertEquals("AB123CD", resultado.getVehiculoPatente());
+        assertEquals("1234", resultado.getVehiculoLicencia());
     }
 }

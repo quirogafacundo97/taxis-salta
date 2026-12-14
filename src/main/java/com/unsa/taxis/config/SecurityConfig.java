@@ -1,4 +1,3 @@
-
 package com.unsa.taxis.config;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
@@ -110,11 +109,11 @@ public class SecurityConfig {
                         "/api/viajes"
                 ).permitAll()
 
-                // Viajes
+                // Consulta general de viajes
                 .requestMatchers(
                         HttpMethod.GET,
                         "/api/viajes"
-                ).hasAuthority("ROLE_ADMIN")
+                ).hasAnyAuthority("ROLE_ADMIN", "ROLE_AUDITOR_AMT")
 
                 .requestMatchers(
                         HttpMethod.GET,
@@ -124,7 +123,7 @@ public class SecurityConfig {
                 .requestMatchers(
                         HttpMethod.GET,
                         "/api/viajes/*"
-                ).hasAnyAuthority("ROLE_ADMIN", "ROLE_CHOFER")
+                ).hasAnyAuthority("ROLE_ADMIN", "ROLE_AUDITOR_AMT", "ROLE_CHOFER")
 
                 .requestMatchers(
                         HttpMethod.PUT,
@@ -138,6 +137,13 @@ public class SecurityConfig {
                         "/api/choferes/*/ofertas"
                 ).hasAuthority("ROLE_CHOFER")
 
+                // Aceptar y rechazar ofertas propias del chofer
+                .requestMatchers(
+                        HttpMethod.POST,
+                        "/api/choferes/*/ofertas/*/aceptar",
+                        "/api/choferes/*/ofertas/*/rechazar"
+                ).hasAuthority("ROLE_CHOFER")
+
                 // Ubicación y estado del chofer
                 .requestMatchers(
                         HttpMethod.PUT,
@@ -145,12 +151,12 @@ public class SecurityConfig {
                         "/api/choferes/*/estado"
                 ).hasAuthority("ROLE_CHOFER")
 
-                // Gestión de vehículos
-                .requestMatchers(
-                        HttpMethod.GET,
-                        "/api/vehiculos",
-                        "/api/vehiculos/**"
-                ).hasAuthority("ROLE_ADMIN")
+                // Consulta de vehículos
+                .requestMatchers(HttpMethod.GET, "/api/vehiculos")
+                    .hasAnyAuthority("ROLE_ADMIN", "ROLE_AUDITOR_AMT")
+
+                .requestMatchers(HttpMethod.GET, "/api/vehiculos/**")
+                    .hasAnyAuthority("ROLE_ADMIN", "ROLE_AUDITOR_AMT")
 
                 .requestMatchers(
                         HttpMethod.POST,
@@ -162,12 +168,31 @@ public class SecurityConfig {
                         "/api/vehiculos/**"
                 ).hasAuthority("ROLE_ADMIN")
 
-                // Gestión de propietarios
-                .requestMatchers(
-                        HttpMethod.GET,
-                        "/api/propietarios",
-                        "/api/propietarios/**"
-                ).hasAuthority("ROLE_ADMIN")
+                // Consulta de asignaciones vigentes
+                .requestMatchers(HttpMethod.GET, "/api/asignaciones")
+                        .hasAnyAuthority("ROLE_ADMIN", "ROLE_AUDITOR_AMT")
+
+                // Historial de asignaciones: solo administrador
+                .requestMatchers(HttpMethod.GET, "/api/asignaciones/historial")
+                        .hasAuthority("ROLE_ADMIN")
+
+               .requestMatchers(
+                       HttpMethod.POST,
+                       "/api/asignaciones"
+               ).hasAuthority("ROLE_ADMIN")
+
+               .requestMatchers(
+                       HttpMethod.PUT,
+                       "/api/asignaciones/*/liberar"
+               ).hasAuthority("ROLE_ADMIN")
+
+               // Consulta del listado de propietarios
+               .requestMatchers(HttpMethod.GET, "/api/propietarios")
+                       .hasAnyAuthority("ROLE_ADMIN", "ROLE_AUDITOR_AMT")
+
+               // Detalle de propietario: solo administrador
+               .requestMatchers(HttpMethod.GET, "/api/propietarios/**")
+                       .hasAuthority("ROLE_ADMIN")
 
                 .requestMatchers(
                         HttpMethod.POST,
@@ -179,17 +204,60 @@ public class SecurityConfig {
                         "/api/propietarios/**"
                 ).hasAuthority("ROLE_ADMIN")
 
+                // Alta y activación/desactivación de choferes
+                .requestMatchers(
+                        HttpMethod.POST,
+                        "/api/choferes"
+                ).hasAuthority("ROLE_ADMIN")
+
+
+                .requestMatchers(
+                        HttpMethod.PUT,
+                        "/api/choferes/*/restablecer-password"
+                ).hasAuthority("ROLE_ADMIN")
+
+                .requestMatchers(
+                        HttpMethod.PUT,
+                        "/api/choferes/*/activo",
+                        "/api/choferes/*/telefono"
+                ).hasAuthority("ROLE_ADMIN")
+
                 // Consultas generales de choferes
                 .requestMatchers(
                         HttpMethod.GET,
-                        "/api/choferes",
-                        "/api/choferes/**"
+                        "/api/choferes"
+                ).hasAnyAuthority("ROLE_ADMIN", "ROLE_AUDITOR_AMT")
+
+                .requestMatchers(
+                        HttpMethod.GET,
+                        "/api/choferes/disponibles",
+                        "/api/choferes/cercanos"
                 ).hasAuthority("ROLE_ADMIN")
+
+                .requestMatchers(
+                        HttpMethod.GET,
+                        "/api/choferes/me",
+                        "/api/choferes/me/viaje-activo"
+                ).hasAuthority("ROLE_CHOFER")
+
+                .requestMatchers(
+                        HttpMethod.GET,
+                        "/api/choferes/*"
+                ).hasAnyAuthority("ROLE_ADMIN", "ROLE_AUDITOR_AMT")
 
                 // Gestión de usuarios
                 .requestMatchers(
                         HttpMethod.GET,
                         "/api/usuarios"
+                ).hasAuthority("ROLE_ADMIN")
+
+                // Consulta de tarifas
+                .requestMatchers(HttpMethod.GET, "/api/tarifas")
+                        .hasAnyAuthority("ROLE_ADMIN", "ROLE_AUDITOR_AMT")
+
+                .requestMatchers(
+                        HttpMethod.POST,
+                        "/api/tarifas"
                 ).hasAuthority("ROLE_ADMIN")
 
                 // Todo lo demás queda bloqueado

@@ -132,24 +132,30 @@ public class ViajeService {
 
         boolean esAdmin = authentication != null
                 && authentication.getAuthorities().stream()
-                        .anyMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"));
+                .anyMatch(authority ->
+                        authority.getAuthority().equals("ROLE_ADMIN"));
+
+        boolean esAuditor = authentication != null
+                && authentication.getAuthorities().stream()
+                .anyMatch(authority ->
+                        authority.getAuthority().equals("ROLE_AUDITOR_AMT"));
 
         Chofer choferAutenticado = null;
 
-        if (!esAdmin) {
-                choferAutenticado = usuarioAutenticadoService.obtenerChofer(authentication);
+        if (!esAdmin && !esAuditor) {
+            choferAutenticado = usuarioAutenticadoService.obtenerChofer(authentication);
         }
 
         Viaje viaje = viajeRepository.findById(id)
                 .orElseThrow(() -> new ViajeNoEncontradoException(id));
 
-        if (!esAdmin && (
+        if (!esAdmin && !esAuditor && (
                 viaje.getChofer() == null
-                || !viaje.getChofer().getId().equals(choferAutenticado.getId())
+                        || !viaje.getChofer().getId().equals(choferAutenticado.getId())
         )) {
-                throw new AccesoNoAutorizadoException(
-                        "No tenés autorización para consultar este viaje"
-                );
+            throw new AccesoNoAutorizadoException(
+                    "No tenés autorización para consultar este viaje"
+            );
         }
 
         return viajeMapper.toResponse(viaje);
@@ -191,9 +197,8 @@ public class ViajeService {
 
         viaje.setEstado(EstadoViaje.FINALIZADO);
 
-        choferService.cambiarEstado(
-                viaje.getChofer().getId(),
-                EstadoChofer.LIBRE
+        choferService.liberarAlFinalizarViaje(
+                viaje.getChofer().getId()
         );
 
         viajeRepository.save(viaje);

@@ -4,11 +4,14 @@ import com.unsa.taxis.model.Tarifa;
 import com.unsa.taxis.model.TipoTarifa;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import jakarta.persistence.LockModeType;
 
 import java.time.LocalDate;
 import java.util.Optional;
+import java.util.List;
 
 @Repository
 public interface TarifaRepository extends JpaRepository<Tarifa, Long> {
@@ -24,4 +27,12 @@ public interface TarifaRepository extends JpaRepository<Tarifa, Long> {
             @Param("tipo") TipoTarifa tipo,
             @Param("fecha") LocalDate fecha
     );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        SELECT t
+        FROM Tarifa t
+        ORDER BY t.fechaDesde DESC, t.tipo ASC
+        """)
+    List<Tarifa> buscarTodasParaActualizar();
 }

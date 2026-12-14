@@ -276,4 +276,59 @@ class VehiculoControllerTest {
         verify(vehiculoService, never())
                 .crear(any(CrearVehiculoRequest.class));
     }
+
+    @Test
+    @WithMockUser(username = "auditor", authorities = "ROLE_AUDITOR_AMT")
+    void debePermitirAUnAuditorListarVehiculos() throws Exception {
+
+        when(vehiculoService.listarTodos())
+                .thenReturn(List.of(crearVehiculoDTO()));
+
+        mockMvc.perform(get("/api/vehiculos"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].patente").value("ABC123"));
+
+        verify(vehiculoService).listarTodos();
+    }
+
+    @Test
+    @WithMockUser(username = "auditor", authorities = "ROLE_AUDITOR_AMT")
+    void debePermitirAUnAuditorConsultarVehiculoPorId() throws Exception {
+
+        when(vehiculoService.buscarPorId(1L))
+                .thenReturn(crearVehiculoDTO());
+
+        mockMvc.perform(get("/api/vehiculos/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.patente").value("ABC123"));
+
+        verify(vehiculoService).buscarPorId(1L);
+    }
+
+    @Test
+    @WithMockUser(username = "auditor", authorities = "ROLE_AUDITOR_AMT")
+    void noDebePermitirAUnAuditorCrearVehiculos() throws Exception {
+
+        mockMvc.perform(post("/api/vehiculos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(crearRequest())))
+                .andExpect(status().isForbidden());
+
+        verify(vehiculoService, never())
+                .crear(any(CrearVehiculoRequest.class));
+    }
+
+    @Test
+    @WithMockUser(username = "auditor", authorities = "ROLE_AUDITOR_AMT")
+    void noDebePermitirAUnAuditorActualizarVehiculos() throws Exception {
+
+        mockMvc.perform(put("/api/vehiculos/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(actualizarRequest())))
+                .andExpect(status().isForbidden());
+
+        verify(vehiculoService, never())
+                .actualizar(eq(1L), any(ActualizarVehiculoRequest.class));
+    }
 }

@@ -15,7 +15,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/propietarios")
-@PreAuthorize("hasAuthority('ROLE_ADMIN')")
 public class PropietarioController {
 
     private final PropietarioService propietarioService;
@@ -29,11 +28,13 @@ public class PropietarioController {
         return ResponseEntity.ok(propietarioService.listarTodos());
     }
 
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     @GetMapping("/{id}")
     public ResponseEntity<Propietario> buscarPorId(@PathVariable Long id) {
         return ResponseEntity.ok(propietarioService.buscarPorId(id));
     }
 
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     @PostMapping
     public ResponseEntity<Propietario> crear(
             @Valid @RequestBody CrearPropietarioRequest request) {
@@ -45,6 +46,7 @@ public class PropietarioController {
                 .body(propietario);
     }
 
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     @PutMapping("/{id}")
     public ResponseEntity<Propietario> actualizar(
             @PathVariable Long id,

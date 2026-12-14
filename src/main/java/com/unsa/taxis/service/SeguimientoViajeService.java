@@ -1,13 +1,10 @@
-
 package com.unsa.taxis.service;
 
 import com.unsa.taxis.dto.SeguimientoViajeResponse;
 import com.unsa.taxis.exception.SeguimientoViajeNoDisponibleException;
-import com.unsa.taxis.model.AsignacionChoferVehiculo;
 import com.unsa.taxis.model.EstadoViaje;
 import com.unsa.taxis.model.Vehiculo;
 import com.unsa.taxis.model.Viaje;
-import com.unsa.taxis.repository.AsignacionChoferVehiculoRepository;
 import com.unsa.taxis.repository.ViajeRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -21,7 +18,6 @@ public class SeguimientoViajeService {
 
     private final ViajeRepository viajeRepository;
     private final TokenSeguimientoService tokenSeguimientoService;
-    private final AsignacionChoferVehiculoRepository asignacionRepository;
 
     @Transactional(readOnly = true)
     public SeguimientoViajeResponse consultarSeguimiento(String token) {
@@ -58,11 +54,7 @@ public class SeguimientoViajeService {
             throw new SeguimientoViajeNoDisponibleException();
         }
 
-        AsignacionChoferVehiculo asignacion = asignacionRepository
-                .findByChoferAndFechaFinIsNull(viaje.getChofer())
-                .orElseThrow(SeguimientoViajeNoDisponibleException::new);
-
-        Vehiculo vehiculo = asignacion.getVehiculo();
+        Vehiculo vehiculo = viaje.getVehiculo();
 
         if (vehiculo == null) {
             throw new SeguimientoViajeNoDisponibleException();

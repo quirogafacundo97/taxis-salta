@@ -28,6 +28,12 @@ public class Viaje {
     @JoinColumn(name = "chofer_id")
     private Chofer chofer;
 
+    // RELACIÓN CON VEHÍCULO: conserva el vehículo que realizó el viaje
+    // Es opcional cuando el viaje todavía no fue aceptado
+    @ManyToOne
+    @JoinColumn(name = "vehiculo_id")
+    private Vehiculo vehiculo;
+
     @Column(name = "direccion_origen", nullable = false)
     private String direccionOrigen;
 

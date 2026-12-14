@@ -27,4 +27,14 @@ public interface ViajeRepository extends JpaRepository<Viaje, Long> {
     );
 
     Optional<Viaje> findByTokenSeguimientoHash(String tokenSeguimientoHash);
+
+    boolean existsByChofer_IdAndEstado(
+            Long choferId,
+            EstadoViaje estado
+    );
+
+    Optional<Viaje> findFirstByChofer_IdAndEstadoInOrderByFechaCreacionDesc(
+            Long choferId,
+            Collection<EstadoViaje> estados
+    );
 }

@@ -15,6 +15,13 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import com.unsa.taxis.model.EstadoChofer;
+
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 
 import com.unsa.taxis.config.SecurityConfig;
 import org.springframework.context.annotation.Import;
@@ -322,4 +329,314 @@ class ChoferControllerTest {
                         org.mockito.ArgumentMatchers.anyDouble()
                 );
         }
+
+    @Test
+    @WithMockUser(username = "auditor", authorities = "ROLE_AUDITOR_AMT")
+    void debePermitirAUnAuditorListarChoferes() throws Exception {
+
+        when(choferService.listarTodos()).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/choferes"))
+                .andExpect(status().isOk());
+
+        org.mockito.Mockito.verify(choferService).listarTodos();
+    }
+
+    @Test
+    @WithMockUser(username = "auditor", authorities = "ROLE_AUDITOR_AMT")
+    void debePermitirAUnAuditorConsultarDetalleDeChofer() throws Exception {
+
+        Chofer chofer = Chofer.builder()
+                .id(5L)
+                .nombre("Juan")
+                .apellido("Test")
+                .build();
+
+        when(choferService.buscarPorId(5L)).thenReturn(chofer);
+
+        mockMvc.perform(get("/api/choferes/5"))
+                .andExpect(status().isOk());
+
+        org.mockito.Mockito.verify(choferService).buscarPorId(5L);
+    }
+
+    @Test
+    @WithMockUser(username = "auditor", authorities = "ROLE_AUDITOR_AMT")
+    void noDebePermitirAUnAuditorListarChoferesDisponibles() throws Exception {
+
+        mockMvc.perform(get("/api/choferes/disponibles"))
+                .andExpect(status().isForbidden());
+
+        org.mockito.Mockito.verify(
+                choferService,
+                org.mockito.Mockito.never()
+        ).listarDisponibles();
+    }
+
+    @Test
+    @WithMockUser(username = "auditor", authorities = "ROLE_AUDITOR_AMT")
+    void noDebePermitirAUnAuditorBuscarChoferesCercanos() throws Exception {
+
+        mockMvc.perform(get("/api/choferes/cercanos")
+                        .param("latitud", "-24.7885")
+                        .param("longitud", "-65.4100"))
+                .andExpect(status().isForbidden());
+
+        org.mockito.Mockito.verify(
+                choferService,
+                org.mockito.Mockito.never()
+        ).buscarChoferesCercanos(
+                org.mockito.ArgumentMatchers.anyDouble(),
+                org.mockito.ArgumentMatchers.anyDouble(),
+                org.mockito.ArgumentMatchers.anyDouble()
+        );
+    }
+
+    @Test
+    @WithMockUser(username = "auditor", authorities = "ROLE_AUDITOR_AMT")
+    void noDebePermitirAUnAuditorCrearChoferes() throws Exception {
+
+        mockMvc.perform(post("/api/choferes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(username = "auditor", authorities = "ROLE_AUDITOR_AMT")
+    void noDebePermitirAUnAuditorModificarTelefono() throws Exception {
+
+        mockMvc.perform(put("/api/choferes/5/telefono")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(username = "auditor", authorities = "ROLE_AUDITOR_AMT")
+    void noDebePermitirAUnAuditorActivarODesactivarChoferes() throws Exception {
+
+        mockMvc.perform(put("/api/choferes/5/activo")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(username = "12345678", authorities = "ROLE_CHOFER")
+    void debePermitirAceptarUnaOfertaPropia() throws Exception {
+
+        Chofer chofer = Chofer.builder()
+                .id(5L)
+                .nombre("Juan")
+                .apellido("Test")
+                .build();
+
+        when(usuarioAutenticadoService.obtenerChofer(
+                org.mockito.ArgumentMatchers.any(Authentication.class)
+        )).thenReturn(chofer);
+
+        mockMvc.perform(post("/api/choferes/5/ofertas/10/aceptar"))
+                .andExpect(status().isNoContent());
+
+        org.mockito.Mockito.verify(ofertaViajeService)
+                .aceptarOferta(10L, 5L);
+    }
+
+    @Test
+    @WithMockUser(username = "12345678", authorities = "ROLE_CHOFER")
+    void debePermitirRechazarUnaOfertaPropia() throws Exception {
+
+        Chofer chofer = Chofer.builder()
+                .id(5L)
+                .nombre("Juan")
+                .apellido("Test")
+                .build();
+
+        when(usuarioAutenticadoService.obtenerChofer(
+                org.mockito.ArgumentMatchers.any(Authentication.class)
+        )).thenReturn(chofer);
+
+        mockMvc.perform(post("/api/choferes/5/ofertas/10/rechazar"))
+                .andExpect(status().isNoContent());
+
+        org.mockito.Mockito.verify(ofertaViajeService)
+                .rechazarOferta(10L, 5L);
+    }
+
+    @Test
+    @WithMockUser(username = "12345678", authorities = "ROLE_CHOFER")
+    void noDebePermitirAceptarOfertaUsandoElIdDeOtroChofer() throws Exception {
+
+        Chofer chofer = Chofer.builder()
+                .id(5L)
+                .nombre("Juan")
+                .apellido("Test")
+                .build();
+
+        when(usuarioAutenticadoService.obtenerChofer(
+                org.mockito.ArgumentMatchers.any(Authentication.class)
+        )).thenReturn(chofer);
+
+        mockMvc.perform(post("/api/choferes/6/ofertas/10/aceptar"))
+                .andExpect(status().isForbidden());
+
+        org.mockito.Mockito.verify(
+                ofertaViajeService,
+                org.mockito.Mockito.never()
+        ).aceptarOferta(
+                org.mockito.ArgumentMatchers.anyLong(),
+                org.mockito.ArgumentMatchers.anyLong()
+        );
+    }
+
+    @Test
+    @WithMockUser(username = "12345678", authorities = "ROLE_CHOFER")
+    void noDebePermitirRechazarOfertaUsandoElIdDeOtroChofer() throws Exception {
+
+        Chofer chofer = Chofer.builder()
+                .id(5L)
+                .nombre("Juan")
+                .apellido("Test")
+                .build();
+
+        when(usuarioAutenticadoService.obtenerChofer(
+                org.mockito.ArgumentMatchers.any(Authentication.class)
+        )).thenReturn(chofer);
+
+        mockMvc.perform(post("/api/choferes/6/ofertas/10/rechazar"))
+                .andExpect(status().isForbidden());
+
+        org.mockito.Mockito.verify(
+                ofertaViajeService,
+                org.mockito.Mockito.never()
+        ).rechazarOferta(
+                org.mockito.ArgumentMatchers.anyLong(),
+                org.mockito.ArgumentMatchers.anyLong()
+        );
+    }
+
+    @Test
+    @WithMockUser(username = "12345678", authorities = "ROLE_CHOFER")
+    void debePermitirAUnChoferCambiarSuPropioEstado() throws Exception {
+
+        Chofer chofer = Chofer.builder()
+                .id(5L)
+                .nombre("Juan")
+                .apellido("Test")
+                .build();
+
+        when(usuarioAutenticadoService.obtenerChofer(
+                any(Authentication.class)
+        )).thenReturn(chofer);
+
+        String request = """
+            {
+                "estado": "LIBRE"
+            }
+            """;
+
+        mockMvc.perform(put("/api/choferes/5/estado")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request))
+                .andExpect(status().isOk());
+
+        verify(choferService).cambiarEstado(5L, EstadoChofer.LIBRE);
+    }
+
+    @Test
+    @WithMockUser(username = "admin", authorities = "ROLE_ADMIN")
+    void noDebePermitirAUnAdminCambiarEstadoDeUnChofer() throws Exception {
+
+        String request = """
+            {
+                "estado": "LIBRE"
+            }
+            """;
+
+        mockMvc.perform(put("/api/choferes/5/estado")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request))
+                .andExpect(status().isForbidden());
+
+        verify(choferService, never()).cambiarEstado(
+                anyLong(),
+                any(EstadoChofer.class)
+        );
+    }
+
+    @Test
+    void noDebePermitirCambiarEstadoSinAutenticacion() throws Exception {
+
+        String request = """
+            {
+                "estado": "LIBRE"
+            }
+            """;
+
+        mockMvc.perform(put("/api/choferes/5/estado")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request))
+                .andExpect(status().isUnauthorized());
+
+        verify(choferService, never()).cambiarEstado(
+                anyLong(),
+                any(EstadoChofer.class)
+        );
+    }
+
+    @Test
+    @WithMockUser(username = "12345678", authorities = "ROLE_CHOFER")
+    void debePermitirActualizarLaUbicacionPropia() throws Exception {
+
+        Chofer chofer = Chofer.builder()
+                .id(5L)
+                .nombre("Juan")
+                .apellido("Test")
+                .build();
+
+        when(usuarioAutenticadoService.obtenerChofer(
+                any(Authentication.class)
+        )).thenReturn(chofer);
+
+        String request = """
+            {
+                "latitud": -24.7885,
+                "longitud": -65.4100
+            }
+            """;
+
+        mockMvc.perform(put("/api/choferes/5/ubicacion")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request))
+                .andExpect(status().isOk());
+
+        verify(choferService).actualizarUbicacion(
+                5L,
+                -24.7885,
+                -65.4100
+        );
+    }
+
+    @Test
+    void noDebePermitirActualizarUbicacionSinAutenticacion() throws Exception {
+
+        String request = """
+            {
+                "latitud": -24.7885,
+                "longitud": -65.4100
+            }
+            """;
+
+        mockMvc.perform(put("/api/choferes/5/ubicacion")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(request))
+                .andExpect(status().isUnauthorized());
+
+        verify(choferService, never()).actualizarUbicacion(
+                anyLong(),
+                any(Double.class),
+                any(Double.class)
+        );
+    }
 }

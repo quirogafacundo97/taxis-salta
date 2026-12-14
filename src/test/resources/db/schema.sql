@@ -85,6 +85,7 @@ CREATE TABLE viajes (
     id BIGSERIAL PRIMARY KEY,
     cliente_id BIGINT NOT NULL,
     chofer_id BIGINT,
+    vehiculo_id BIGINT,
 
     direccion_origen VARCHAR(255) NOT NULL,
     latitud_origen DOUBLE PRECISION NOT NULL,
@@ -123,7 +124,11 @@ CREATE TABLE viajes (
 
     CONSTRAINT fk_viaje_chofer
         FOREIGN KEY (chofer_id)
-        REFERENCES choferes(id)
+        REFERENCES choferes(id),
+
+    CONSTRAINT fk_viaje_vehiculo
+        FOREIGN KEY (vehiculo_id)
+        REFERENCES vehiculos(id)
         ON DELETE SET NULL
 );
 

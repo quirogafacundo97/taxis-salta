@@ -1,4 +1,3 @@
-
 package com.unsa.taxis.model;
 
 import jakarta.persistence.*;

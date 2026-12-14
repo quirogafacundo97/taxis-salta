@@ -231,4 +231,78 @@ class ViajeControllerTest {
                         .andExpect(status().isUnauthorized());
         }
 
+    @Test
+    @WithMockUser(username = "auditor", authorities = "ROLE_AUDITOR_AMT")
+    void auditorPuedeConsultarListadoGeneralDeViajes() throws Exception {
+
+        ViajeResponse viaje = ViajeResponse.builder()
+                .id(1L)
+                .clienteNombre("Juan")
+                .estado(EstadoViaje.SOLICITADO)
+                .build();
+
+        when(viajeService.listarTodos())
+                .thenReturn(java.util.List.of(viaje));
+
+        mockMvc.perform(get("/api/viajes"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(1))
+                .andExpect(jsonPath("$[0].clienteNombre").value("Juan"));
+
+        verify(viajeService).listarTodos();
+    }
+
+    @Test
+    @WithMockUser(username = "auditor", authorities = "ROLE_AUDITOR_AMT")
+    void auditorPuedeConsultarDetalleDeUnViaje() throws Exception {
+
+        ViajeResponse viaje = ViajeResponse.builder()
+                .id(1L)
+                .clienteNombre("Juan")
+                .estado(EstadoViaje.SOLICITADO)
+                .build();
+
+        when(viajeService.buscarPorId(
+                org.mockito.ArgumentMatchers.eq(1L),
+                any(org.springframework.security.core.Authentication.class)
+        )).thenReturn(viaje);
+
+        mockMvc.perform(get("/api/viajes/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.clienteNombre").value("Juan"));
+
+        verify(viajeService).buscarPorId(
+                org.mockito.ArgumentMatchers.eq(1L),
+                any(org.springframework.security.core.Authentication.class)
+        );
+    }
+
+    @Test
+    @WithMockUser(username = "auditor", authorities = "ROLE_AUDITOR_AMT")
+    void auditorNoPuedeIniciarViaje() throws Exception {
+
+        mockMvc.perform(put("/api/viajes/1/iniciar"))
+                .andExpect(status().isForbidden());
+
+        verify(viajeService, org.mockito.Mockito.never())
+                .iniciarViaje(
+                        org.mockito.ArgumentMatchers.eq(1L),
+                        any(org.springframework.security.core.Authentication.class)
+                );
+    }
+
+    @Test
+    @WithMockUser(username = "auditor", authorities = "ROLE_AUDITOR_AMT")
+    void auditorNoPuedeFinalizarViaje() throws Exception {
+
+        mockMvc.perform(put("/api/viajes/1/finalizar"))
+                .andExpect(status().isForbidden());
+
+        verify(viajeService, org.mockito.Mockito.never())
+                .finalizarViaje(
+                        org.mockito.ArgumentMatchers.eq(1L),
+                        any(org.springframework.security.core.Authentication.class)
+                );
+    }
 }

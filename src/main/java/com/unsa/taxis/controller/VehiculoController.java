@@ -14,7 +14,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/vehiculos")
-@PreAuthorize("hasAuthority('ROLE_ADMIN')")
 public class VehiculoController {
 
     private final VehiculoService vehiculoService;
@@ -33,6 +32,7 @@ public class VehiculoController {
         return ResponseEntity.ok(vehiculoService.buscarPorId(id));
     }
 
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     @PostMapping
     public ResponseEntity<VehiculoDTO> crear(
             @Valid @RequestBody CrearVehiculoRequest request
@@ -41,6 +41,7 @@ public class VehiculoController {
                 .body(vehiculoService.crear(request));
     }
 
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     @PutMapping("/{id}")
     public ResponseEntity<VehiculoDTO> actualizar(
             @PathVariable Long id,

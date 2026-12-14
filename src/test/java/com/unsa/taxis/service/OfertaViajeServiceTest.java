@@ -2,7 +2,9 @@ package com.unsa.taxis.service;
 
 import com.unsa.taxis.exception.OfertaNoDisponibleException;
 import com.unsa.taxis.exception.OfertaNoEncontradaException;
+import com.unsa.taxis.exception.AccesoNoAutorizadoException;
 import com.unsa.taxis.model.*;
+import com.unsa.taxis.repository.AsignacionChoferVehiculoRepository;
 import com.unsa.taxis.repository.OfertaViajeRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -45,6 +47,9 @@ class OfertaViajeServiceTest {
     private ViajeRepository viajeRepository;
 
     @Mock
+    private AsignacionChoferVehiculoRepository asignacionRepository;
+
+    @Mock
     private EntityManager entityManager;
 
     private OfertaViajeService ofertaViajeService;
@@ -52,6 +57,7 @@ class OfertaViajeServiceTest {
     private Viaje viaje;
     private Chofer chofer;
     private Chofer otroChofer;
+    private Vehiculo vehiculo;
 
     @BeforeEach
     void setUp() {
@@ -61,7 +67,8 @@ class OfertaViajeServiceTest {
                 choferService,
                 eventPublisher,
                 choferRepository,
-                viajeRepository
+                viajeRepository,
+                asignacionRepository
         );
 
         ReflectionTestUtils.setField(
@@ -92,6 +99,16 @@ class OfertaViajeServiceTest {
                 .estado(EstadoChofer.LIBRE)
                 .latitud(-24.7890)
                 .longitud(-65.4110)
+                .build();
+
+        vehiculo = Vehiculo.builder()
+                .id(1L)
+                .patente("ABC123")
+                .licencia("LIC001")
+                .marca("Toyota")
+                .modelo("Etios")
+                .anio(2020)
+                .nroRelojFullmar("RELOJ001")
                 .build();
 
         viaje = Viaje.builder()
@@ -136,11 +153,11 @@ class OfertaViajeServiceTest {
         assertNotNull(oferta.getFechaExpiracion());
 
         assertTrue(!oferta.getFechaExpiracion().isBefore(
-                antes.plusSeconds(30)
+                antes.plusSeconds(180)
         ));
 
         assertTrue(!oferta.getFechaExpiracion().isAfter(
-                despues.plusSeconds(30)
+                despues.plusSeconds(180)
         ));
 
         verify(ofertaViajeRepository).save(oferta);
@@ -180,6 +197,15 @@ class OfertaViajeServiceTest {
         when(ofertaViajeRepository.findById(1L))
                 .thenReturn(Optional.of(oferta));
 
+        AsignacionChoferVehiculo asignacion = AsignacionChoferVehiculo.builder()
+                .chofer(chofer)
+                .vehiculo(vehiculo)
+                .fechaInicio(OffsetDateTime.now())
+                .build();
+
+        when(asignacionRepository.findByChoferAndFechaFinIsNull(chofer))
+                .thenReturn(Optional.of(asignacion));
+
         configurarBloqueos(oferta);
 
         when(ofertaViajeRepository.findByViajeIdAndEstado(
@@ -187,11 +213,12 @@ class OfertaViajeServiceTest {
                 EstadoOferta.PENDIENTE
         )).thenReturn(List.of(oferta));
 
-        ofertaViajeService.aceptarOferta(1L);
+        ofertaViajeService.aceptarOferta(1L, 1L);
 
         assertEquals(EstadoOferta.ACEPTADA, oferta.getEstado());
         assertEquals(EstadoViaje.ACEPTADO, viaje.getEstado());
         assertEquals(chofer, viaje.getChofer());
+        assertEquals(vehiculo, viaje.getVehiculo());
 
         verify(ofertaViajeRepository).findById(1L);
 
@@ -204,6 +231,50 @@ class OfertaViajeServiceTest {
 
         verify(ofertaViajeRepository, atLeastOnce())
                 .save(oferta);
+    }
+
+    @Test
+    void noDebeAceptarOfertaSiElChoferEstaInactivo() {
+
+        chofer.setActivo(false);
+
+        OfertaViaje oferta = OfertaViaje.builder()
+                .id(1L)
+                .viaje(viaje)
+                .chofer(chofer)
+                .estado(EstadoOferta.PENDIENTE)
+                .fechaEnvio(OffsetDateTime.now())
+                .fechaExpiracion(OffsetDateTime.now().plusSeconds(10))
+                .build();
+
+        when(ofertaViajeRepository.findById(1L))
+                .thenReturn(Optional.of(oferta));
+
+        configurarBloqueos(oferta);
+
+        OfertaNoDisponibleException excepcion = assertThrows(
+                OfertaNoDisponibleException.class,
+                () -> ofertaViajeService.aceptarOferta(1L, 1L)
+        );
+
+        assertEquals(
+                "El chofer está inactivo y no puede aceptar ofertas",
+                excepcion.getMessage()
+        );
+
+        assertEquals(EstadoOferta.PENDIENTE, oferta.getEstado());
+        assertEquals(EstadoViaje.SOLICITADO, viaje.getEstado());
+        assertNull(viaje.getChofer());
+        assertNull(viaje.getVehiculo());
+        assertEquals(EstadoChofer.LIBRE, chofer.getEstado());
+
+        verify(asignacionRepository, never())
+                .findByChoferAndFechaFinIsNull(chofer);
+
+        verify(choferRepository, never()).save(any(Chofer.class));
+
+        verify(ofertaViajeRepository, never())
+                .save(any(OfertaViaje.class));
     }
 
     @Test
@@ -230,6 +301,15 @@ class OfertaViajeServiceTest {
         when(ofertaViajeRepository.findById(1L))
                 .thenReturn(Optional.of(ofertaAceptada));
 
+        AsignacionChoferVehiculo asignacion = AsignacionChoferVehiculo.builder()
+                .chofer(chofer)
+                .vehiculo(vehiculo)
+                .fechaInicio(OffsetDateTime.now())
+                .build();
+
+        when(asignacionRepository.findByChoferAndFechaFinIsNull(chofer))
+                .thenReturn(Optional.of(asignacion));
+
         configurarBloqueos(ofertaAceptada);
 
         when(ofertaViajeRepository.findByViajeIdAndEstado(
@@ -239,7 +319,7 @@ class OfertaViajeServiceTest {
                 otraOferta
         ));
 
-        ofertaViajeService.aceptarOferta(1L);
+        ofertaViajeService.aceptarOferta(1L, 1L);
 
         assertEquals(
                 EstadoOferta.ACEPTADA,
@@ -252,12 +332,51 @@ class OfertaViajeServiceTest {
         );
 
         assertEquals(chofer, viaje.getChofer());
+        assertEquals(vehiculo, viaje.getVehiculo());
         assertEquals(EstadoViaje.ACEPTADO, viaje.getEstado());
 
         verify(choferRepository).save(chofer);
 
         verify(ofertaViajeRepository).save(ofertaAceptada);
         verify(ofertaViajeRepository).save(otraOferta);
+    }
+
+    @Test
+    void noDebeAceptarOfertaSiElChoferNoTieneVehiculoAsignado() {
+
+        OfertaViaje oferta = OfertaViaje.builder()
+                .id(1L)
+                .viaje(viaje)
+                .chofer(chofer)
+                .estado(EstadoOferta.PENDIENTE)
+                .fechaEnvio(OffsetDateTime.now())
+                .fechaExpiracion(OffsetDateTime.now().plusSeconds(10))
+                .build();
+
+        when(ofertaViajeRepository.findById(1L))
+                .thenReturn(Optional.of(oferta));
+
+        configurarBloqueos(oferta);
+
+        when(asignacionRepository.findByChoferAndFechaFinIsNull(chofer))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                OfertaNoDisponibleException.class,
+                () -> ofertaViajeService.aceptarOferta(1L, 1L)
+        );
+
+        assertEquals(EstadoOferta.PENDIENTE, oferta.getEstado());
+
+        assertNull(viaje.getChofer());
+        assertNull(viaje.getVehiculo());
+
+        assertEquals(EstadoViaje.SOLICITADO, viaje.getEstado());
+
+        assertEquals(EstadoChofer.LIBRE, chofer.getEstado());
+
+        verify(ofertaViajeRepository, never())
+                .save(any(OfertaViaje.class));
     }
 
     @Test
@@ -279,7 +398,7 @@ class OfertaViajeServiceTest {
 
         assertThrows(
                 OfertaNoDisponibleException.class,
-                () -> ofertaViajeService.aceptarOferta(1L)
+                () -> ofertaViajeService.aceptarOferta(1L, 1L)
         );
 
         assertEquals(
@@ -317,7 +436,7 @@ class OfertaViajeServiceTest {
 
         assertThrows(
                 OfertaNoDisponibleException.class,
-                () -> ofertaViajeService.aceptarOferta(1L)
+                () -> ofertaViajeService.aceptarOferta(1L, 1L)
         );
 
         assertEquals(
@@ -363,7 +482,7 @@ class OfertaViajeServiceTest {
 
         assertThrows(
                 OfertaNoDisponibleException.class,
-                () -> ofertaViajeService.aceptarOferta(1L)
+                () -> ofertaViajeService.aceptarOferta(1L, 1L)
         );
 
         assertEquals(
@@ -401,7 +520,7 @@ class OfertaViajeServiceTest {
 
         assertThrows(
                 OfertaNoDisponibleException.class,
-                () -> ofertaViajeService.aceptarOferta(1L)
+                () -> ofertaViajeService.aceptarOferta(1L, 1L)
         );
 
         assertEquals(
@@ -435,7 +554,7 @@ class OfertaViajeServiceTest {
         when(ofertaViajeRepository.buscarPorIdConBloqueo(1L))
                 .thenReturn(Optional.of(oferta));
 
-        ofertaViajeService.rechazarOferta(1L);
+        ofertaViajeService.rechazarOferta(1L, 1L);
 
         assertEquals(
                 EstadoOferta.RECHAZADA,
@@ -466,7 +585,7 @@ class OfertaViajeServiceTest {
 
         assertThrows(
                 OfertaNoDisponibleException.class,
-                () -> ofertaViajeService.rechazarOferta(1L)
+                () -> ofertaViajeService.rechazarOferta(1L, 1L)
         );
 
         assertEquals(
@@ -494,7 +613,7 @@ class OfertaViajeServiceTest {
 
         assertThrows(
                 OfertaNoDisponibleException.class,
-                () -> ofertaViajeService.rechazarOferta(1L)
+                () -> ofertaViajeService.rechazarOferta(1L, 1L)
         );
 
         assertEquals(
@@ -577,7 +696,7 @@ class OfertaViajeServiceTest {
         OfertaNoEncontradaException excepcion =
                 assertThrows(
                         OfertaNoEncontradaException.class,
-                        () -> ofertaViajeService.aceptarOferta(999L)
+                        () -> ofertaViajeService.aceptarOferta(999L, 1L)
                 );
 
         assertEquals(
@@ -620,5 +739,69 @@ class OfertaViajeServiceTest {
                         eq(EstadoOferta.PENDIENTE),
                         any(OffsetDateTime.class)
                 );
+    }
+
+    @Test
+    void noDebePermitirAceptarOfertaDeOtroChofer() {
+
+        OfertaViaje oferta = OfertaViaje.builder()
+                .id(1L)
+                .viaje(viaje)
+                .chofer(chofer)
+                .estado(EstadoOferta.PENDIENTE)
+                .fechaEnvio(OffsetDateTime.now())
+                .fechaExpiracion(OffsetDateTime.now().plusSeconds(10))
+                .build();
+
+        when(ofertaViajeRepository.findById(1L))
+                .thenReturn(Optional.of(oferta));
+
+        configurarBloqueos(oferta);
+
+        assertThrows(
+                AccesoNoAutorizadoException.class,
+                () -> ofertaViajeService.aceptarOferta(1L, otroChofer.getId())
+        );
+
+        assertEquals(EstadoOferta.PENDIENTE, oferta.getEstado());
+        assertEquals(EstadoViaje.SOLICITADO, viaje.getEstado());
+        assertNull(viaje.getChofer());
+
+        verify(asignacionRepository, never())
+                .findByChoferAndFechaFinIsNull(any(Chofer.class));
+
+        verify(choferRepository, never()).save(any(Chofer.class));
+
+        verify(ofertaViajeRepository, never())
+                .save(any(OfertaViaje.class));
+    }
+
+    @Test
+    void noDebePermitirRechazarOfertaDeOtroChofer() {
+
+        OfertaViaje oferta = OfertaViaje.builder()
+                .id(1L)
+                .viaje(viaje)
+                .chofer(chofer)
+                .estado(EstadoOferta.PENDIENTE)
+                .fechaEnvio(OffsetDateTime.now())
+                .fechaExpiracion(OffsetDateTime.now().plusSeconds(10))
+                .build();
+
+        when(ofertaViajeRepository.buscarPorIdConBloqueo(1L))
+                .thenReturn(Optional.of(oferta));
+
+        assertThrows(
+                AccesoNoAutorizadoException.class,
+                () -> ofertaViajeService.rechazarOferta(1L, otroChofer.getId())
+        );
+
+        assertEquals(EstadoOferta.PENDIENTE, oferta.getEstado());
+
+        verify(ofertaViajeRepository, never())
+                .save(any(OfertaViaje.class));
+
+        verify(eventPublisher, never())
+                .publishEvent(any());
     }
 }
